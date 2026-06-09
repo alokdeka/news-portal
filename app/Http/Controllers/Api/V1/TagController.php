@@ -12,7 +12,7 @@ class TagController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     public function index(Request $request)

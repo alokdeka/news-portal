@@ -62,7 +62,8 @@ Route::prefix('v1')->group(function () {
 
     // ── PUBLIC COMMENTS ────────────────────────────────────────────
     Route::get('articles/{articleId}/comments', [CommentController::class, 'index']);
-    Route::post('articles/{articleId}/comments', [CommentController::class, 'store']);
+    Route::post('articles/{articleId}/comments', [CommentController::class, 'store'])
+        ->middleware('rate.limit:5,60');
 
     // ── NEWSLETTER (public subscribe/unsubscribe) ─────────────────
     Route::post('newsletter/subscribe',   [NewsletterController::class, 'subscribe']);
@@ -94,6 +95,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('admin')->middleware('role:superadmin')->group(function () {
             Route::get('dashboard',  [AdminController::class, 'dashboard']);
             Route::get('analytics',  [AdminController::class, 'analytics']);
+            Route::get('audit-logs', [AdminController::class, 'auditLogs']);
 
             // Settings management
             Route::put('settings',   [SettingController::class, 'update']);

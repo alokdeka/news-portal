@@ -55,9 +55,14 @@ class JWTHelper
 
     /**
      * Get the JWT secret from config/env.
+     * Must be set explicitly — never falls back to APP_KEY.
      */
-    private static function getSecret()
+    private static function getSecret(): string
     {
-        return env('JWT_SECRET', config('app.key'));
+        $secret = env('JWT_SECRET');
+        if (empty($secret)) {
+            throw new \RuntimeException('JWT_SECRET is not set. Add it to your .env file.');
+        }
+        return $secret;
     }
 }

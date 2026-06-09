@@ -11,7 +11,7 @@ class AdminController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     public function dashboard(Request $request)
@@ -110,5 +110,19 @@ class AdminController extends Controller
             'top_categories' => $topCategories,
             'top_authors'    => $topAuthors,
         ]);
+    }
+
+    public function auditLogs(Request $request)
+    {
+        $tenant = $this->getTenant();
+        
+        $logs = DB::table('audit_logs')
+            ->leftJoin('users', 'audit_logs.user_id', '=', 'users.id')
+            ->where('audit_logs.tenant_id', $tenant->id)
+            ->select('audit_logs.*', 'users.name as user_name', 'users.email as user_email')
+            ->orderBy('audit_logs.created_at', 'desc')
+            ->paginate(50);
+
+        return ApiResponse::success($logs);
     }
 }

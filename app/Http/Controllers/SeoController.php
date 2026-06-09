@@ -10,7 +10,7 @@ class SeoController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     private function getSettings($tenantId): array

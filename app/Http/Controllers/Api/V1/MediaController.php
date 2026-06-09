@@ -11,7 +11,7 @@ class MediaController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     public function index(Request $request)
@@ -42,7 +42,14 @@ class MediaController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate(['file' => 'required|file|max:20480']);
+        $request->validate([
+            'file' => [
+                'required',
+                'file',
+                'max:20480', // 20MB
+                'mimes:jpg,jpeg,png,gif,webp,svg,ico,mp4,mov,avi,webm,mp3,wav,pdf,doc,docx,xls,xlsx,csv,zip',
+            ],
+        ]);
 
         $tenant = $this->getTenant();
         $user   = $request->attributes->get('user');

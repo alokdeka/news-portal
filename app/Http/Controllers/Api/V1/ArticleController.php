@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use App\Helpers\ApiResponse;
 
@@ -12,7 +13,7 @@ class ArticleController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     public function adminIndex(Request $request)
@@ -78,6 +79,7 @@ class ArticleController extends Controller
         if (!empty($validIds)) {
             DB::table('article_tags')->whereIn('article_id', $validIds)->delete();
             DB::table('articles')->whereIn('id', $validIds)->delete();
+            \App\Helpers\AuditLogger::log($request, 'deleted_bulk', 'Article', null, ['ids' => $validIds]);
         }
 
         return ApiResponse::success(null, 'Articles deleted');
@@ -136,7 +138,7 @@ class ArticleController extends Controller
         ]);
     }
 
-    public function show($slug)
+    public function show(Request $request, $slug)
     {
         $tenant = $this->getTenant();
 
@@ -165,7 +167,14 @@ class ArticleController extends Controller
             ->select('tags.id', 'tags.name', 'tags.slug')
             ->get();
 
-        DB::table('articles')->where('id', $article->id)->increment('view_count');
+        $ip = $request->ip();
+        $cacheKey = "article_view_{$article->id}_{$ip}";
+
+        if (!Cache::has($cacheKey)) {
+            DB::table('articles')->where('id', $article->id)->increment('view_count');
+            Cache::put($cacheKey, true, now()->addHours(2));
+            $article->view_count++;
+        }
 
         $result = (array) $article;
         $result['tags'] = $tags;
@@ -213,6 +222,8 @@ class ArticleController extends Controller
         if ($request->filled('tags')) {
             $this->syncTags($id, $request->tags, $tenant->id);
         }
+
+        \App\Helpers\AuditLogger::log($request, 'created', 'Article', $id, ['title' => $request->title]);
 
         return ApiResponse::success(DB::table('articles')->find($id), 'Article created', 201);
     }
@@ -287,6 +298,8 @@ class ArticleController extends Controller
             $this->syncTags($id, $request->tags, $tenant->id);
         }
 
+        \App\Helpers\AuditLogger::log($request, 'updated', 'Article', $id, ['title' => $updateData['title']]);
+
         return ApiResponse::success(DB::table('articles')->find($id), 'Article updated');
     }
 
@@ -306,6 +319,8 @@ class ArticleController extends Controller
 
         DB::table('article_tags')->where('article_id', $id)->delete();
         DB::table('articles')->where('id', $id)->delete();
+
+        \App\Helpers\AuditLogger::log($request, 'deleted', 'Article', $id, ['title' => $article->title]);
 
         return ApiResponse::success(null, 'Article deleted');
     }

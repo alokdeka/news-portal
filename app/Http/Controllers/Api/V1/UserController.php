@@ -12,7 +12,7 @@ class UserController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     public function index(Request $request)
@@ -89,6 +89,8 @@ class UserController extends Controller
 
         $user = DB::table('users')->where('id', $id)->select('id', 'name', 'email', 'role', 'status', 'avatar', 'created_at')->first();
 
+        \App\Helpers\AuditLogger::log($request, 'created', 'User', $id, ['email' => $user->email, 'role' => $user->role]);
+
         return ApiResponse::success($user, 'User created successfully', 201);
     }
 
@@ -122,6 +124,8 @@ class UserController extends Controller
 
         DB::table('users')->where('id', $id)->update($updateData);
 
+        \App\Helpers\AuditLogger::log($request, 'updated', 'User', $id, ['role' => $updateData['role'], 'status' => $updateData['status']]);
+
         return ApiResponse::success(
             DB::table('users')->where('id', $id)->select('id', 'name', 'email', 'role', 'status', 'avatar')->first(),
             'User updated'
@@ -142,6 +146,8 @@ class UserController extends Controller
         if (!$deleted) {
             return ApiResponse::error('User not found', 404);
         }
+
+        \App\Helpers\AuditLogger::log($request, 'deleted', 'User', $id);
 
         return ApiResponse::success(null, 'User deleted');
     }

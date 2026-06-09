@@ -11,7 +11,7 @@ class SettingController extends Controller
 {
     private function getTenant()
     {
-        return DB::table('tenants')->where('slug', 'demo')->first();
+        return DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
     }
 
     public function index()
@@ -53,6 +53,8 @@ class SettingController extends Controller
                 ['value' => $value, 'updated_at' => now()]
             );
         }
+
+        \App\Helpers\AuditLogger::log($request, 'updated', 'Setting', null, ['keys' => array_keys($settings)]);
 
         return ApiResponse::success(null, 'Settings updated');
     }

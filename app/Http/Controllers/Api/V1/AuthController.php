@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use App\Helpers\JWTHelper;
 use App\Helpers\ApiResponse;
+use App\Mail\PasswordResetMail;
 
 class AuthController extends Controller
 {
@@ -20,7 +22,7 @@ class AuthController extends Controller
             'password' => 'required|min:8|confirmed',
         ]);
 
-        $tenant = DB::table('tenants')->where('slug', 'demo')->first();
+        $tenant = DB::table('tenants')->where('slug', env('APP_TENANT_SLUG', 'demo'))->first();
 
         $exists = DB::table('users')
             ->where('tenant_id', $tenant->id)
@@ -114,7 +116,18 @@ class AuthController extends Controller
                 ['email' => $request->email],
                 ['token' => Hash::make($token), 'created_at' => now()]
             );
-            // In production: queue a mail here
+
+            // Build the reset URL pointing to the frontend
+            $frontendUrl = rtrim(env('APP_FRONTEND_URL', env('APP_URL')), '/');
+            $resetUrl = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($request->email);
+
+            // Queue the reset email (non-blocking)
+            Mail::to($request->email)->queue(
+                new PasswordResetMail(
+                    recipientName: $user->name,
+                    resetUrl: $resetUrl,
+                )
+            );
         }
 
         return ApiResponse::success(null, 'If that email is registered, a reset link has been sent.');
@@ -132,6 +145,12 @@ class AuthController extends Controller
 
         if (!$record || !Hash::check($request->token, $record->token)) {
             return ApiResponse::error('Invalid or expired reset token', 422);
+        }
+
+        // Token expires after 60 minutes
+        if (now()->diffInMinutes($record->created_at) > 60) {
+            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+            return ApiResponse::error('Reset token has expired. Please request a new one.', 422);
         }
 
         DB::table('users')->where('email', $request->email)->update([
