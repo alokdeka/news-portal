@@ -151,4 +151,33 @@ class UserController extends Controller
 
         return ApiResponse::success(null, 'User deleted');
     }
+
+    public function forceResetPassword(Request $request, $id)
+    {
+        $tenant  = $this->getTenant();
+        $user = DB::table('users')->where('id', $id)->where('tenant_id', $tenant->id)->first();
+
+        if (!$user) {
+            return ApiResponse::error('User not found', 404);
+        }
+
+        $token = \Illuminate\Support\Str::random(60);
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $user->email, 'tenant_id' => $tenant->id],
+            [
+                'token' => hash('sha256', $token),
+                'created_at' => now(),
+            ]
+        );
+
+        $frontendUrl = env('VITE_FRONTEND_URL', 'http://localhost:5173');
+        $resetUrl = "{$frontendUrl}/reset-password?token={$token}&email=" . urlencode($user->email);
+
+        \Illuminate\Support\Facades\Mail::to($user->email)->queue(new \App\Mail\PasswordResetMail($resetUrl));
+
+        \App\Helpers\AuditLogger::log($request, 'force_password_reset', 'User', $id);
+
+        return ApiResponse::success(null, "Password reset email queued for {$user->email}");
+    }
 }

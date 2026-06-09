@@ -78,6 +78,7 @@ Route::prefix('v1')->group(function () {
         // Article write operations
         Route::middleware('role:superadmin,editor,author')->group(function () {
             Route::get('admin/articles',   [ArticleController::class, 'adminIndex']);
+            Route::patch('admin/articles/bulk-status', [ArticleController::class, 'bulkUpdateStatus']);
             Route::delete('admin/articles/bulk', [ArticleController::class, 'bulkDestroy']);
             Route::post('articles',        [ArticleController::class, 'store']);
             Route::get('articles/{id}/edit',[ArticleController::class, 'edit']);
@@ -123,11 +124,13 @@ Route::prefix('v1')->group(function () {
 
             // Comment moderation
             Route::get('comments',         [CommentController::class, 'adminIndex']);
+            Route::post('comments/{id}/reply', [CommentController::class, 'reply']);
             Route::put('comments/{id}',    [CommentController::class, 'update']);
             Route::delete('comments/{id}', [CommentController::class, 'destroy']);
 
             // Newsletter admin
             Route::get('newsletter', [NewsletterController::class, 'index']);
+            Route::post('newsletter/broadcast', [NewsletterController::class, 'broadcast']);
 
 
 
@@ -140,6 +143,7 @@ Route::prefix('v1')->group(function () {
             // Users
             Route::get('users',          [UserController::class, 'index']);
             Route::post('users',         [UserController::class, 'store']);
+            Route::post('users/{id}/force-reset', [UserController::class, 'forceResetPassword']);
             Route::put('users/{id}',     [UserController::class, 'update']);
             Route::delete('users/{id}',  [UserController::class, 'destroy']);
 

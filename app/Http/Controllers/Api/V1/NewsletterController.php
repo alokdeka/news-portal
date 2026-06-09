@@ -80,4 +80,32 @@ class NewsletterController extends Controller
             'total'        => $subscribers->total(),
         ]);
     }
+
+    public function broadcast(Request $request)
+    {
+        $request->validate([
+            'subject' => 'required|string|max:255',
+            'body'    => 'required|string'
+        ]);
+
+        $tenant = $this->getTenant();
+        $subscribers = DB::table('newsletters')
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->pluck('email');
+
+        if ($subscribers->isEmpty()) {
+            return ApiResponse::error('No active subscribers to send to', 400);
+        }
+
+        foreach ($subscribers as $email) {
+            \Illuminate\Support\Facades\Mail::to($email)->queue(
+                new \App\Mail\NewsletterBroadcastMail($request->subject, $request->body)
+            );
+        }
+
+        \App\Helpers\AuditLogger::log($request, 'sent_broadcast', 'Newsletter', null, ['subject' => $request->subject, 'count' => $subscribers->count()]);
+
+        return ApiResponse::success(null, "Broadcast queued for {$subscribers->count()} subscribers");
+    }
 }

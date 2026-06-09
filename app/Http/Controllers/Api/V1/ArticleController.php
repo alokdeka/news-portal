@@ -44,6 +44,9 @@ class ArticleController extends Controller
         if ($request->filled('status')) {
             $query->where('articles.status', $request->status);
         }
+        if ($request->filled('is_featured')) {
+            $query->where('articles.is_featured', $request->is_featured);
+        }
         if ($request->filled('search')) {
             $q = $request->search;
             $query->where(fn($q2) => $q2->where('articles.title', 'like', "%$q%")->orWhere('articles.excerpt', 'like', "%$q%"));
@@ -83,6 +86,37 @@ class ArticleController extends Controller
         }
 
         return ApiResponse::success(null, 'Articles deleted');
+    }
+
+    public function bulkUpdateStatus(Request $request)
+    {
+        $tenant = $this->getTenant();
+        $user   = $request->attributes->get('user');
+        
+        $request->validate([
+            'ids'    => 'required|array',
+            'status' => 'required|in:published,draft,scheduled,archived'
+        ]);
+
+        $ids = $request->ids;
+
+        $query = DB::table('articles')->whereIn('id', $ids)->where('tenant_id', $tenant->id);
+        if ($user->role === 'author') {
+            $query->where('author_id', $user->id);
+        }
+
+        $validIds = $query->pluck('id')->toArray();
+        if (!empty($validIds)) {
+            $updateData = ['status' => $request->status, 'updated_at' => now()];
+            if ($request->status === 'published') {
+                // Set published_at for ones that don't have it
+                DB::table('articles')->whereIn('id', $validIds)->whereNull('published_at')->update(['published_at' => now()]);
+            }
+            DB::table('articles')->whereIn('id', $validIds)->update($updateData);
+            \App\Helpers\AuditLogger::log($request, 'updated_bulk_status', 'Article', null, ['ids' => $validIds, 'status' => $request->status]);
+        }
+
+        return ApiResponse::success(null, "Articles status updated to {$request->status}");
     }
 
     public function index(Request $request)
@@ -178,6 +212,26 @@ class ArticleController extends Controller
 
         $result = (array) $article;
         $result['tags'] = $tags;
+
+        // Fetch Prev and Next articles based on published_at
+        $prev = DB::table('articles')
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'published')
+            ->where('published_at', '<', $article->published_at)
+            ->orderBy('published_at', 'desc')
+            ->select('title', 'slug')
+            ->first();
+
+        $next = DB::table('articles')
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'published')
+            ->where('published_at', '>', $article->published_at)
+            ->orderBy('published_at', 'asc')
+            ->select('title', 'slug')
+            ->first();
+
+        $result['prev_article'] = $prev;
+        $result['next_article'] = $next;
 
         return ApiResponse::success($result);
     }

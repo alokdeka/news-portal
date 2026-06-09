@@ -181,4 +181,37 @@ class CommentController extends Controller
         }
         return ApiResponse::success(null, 'Comment deleted');
     }
+
+    public function reply(Request $request, $id)
+    {
+        $parentComment = DB::table('comments')->find($id);
+        if (!$parentComment) {
+            return ApiResponse::error('Comment not found', 404);
+        }
+
+        $user = $request->attributes->get('user');
+        if (!$user) {
+            return ApiResponse::error('Unauthorized', 401);
+        }
+
+        $request->validate([
+            'body' => 'required|string|max:2000'
+        ]);
+
+        $replyId = DB::table('comments')->insertGetId([
+            'article_id' => $parentComment->article_id,
+            'user_id'    => $user->id,
+            'guest_name' => null,
+            'guest_email'=> null,
+            'parent_id'  => $parentComment->id,
+            'body'       => $request->body,
+            'status'     => 'approved', // Admin replies are auto-approved
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        \App\Helpers\AuditLogger::log($request, 'replied', 'Comment', $replyId, ['parent_id' => $id]);
+
+        return ApiResponse::success(DB::table('comments')->find($replyId), 'Reply sent successfully', 201);
+    }
 }

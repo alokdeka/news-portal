@@ -64,8 +64,31 @@ class MediaController extends Controller
         $mimeType = $file->getClientMimeType();
         $size = $file->getSize();
 
-        $filename     = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+        $extension = strtolower($file->getClientOriginalExtension());
+        $filename     = time() . '_' . uniqid() . '.' . $extension;
         $file->move($uploadsDir, $filename);
+
+        // Generate WebP variant for images
+        if (in_array($extension, ['jpg', 'jpeg', 'png'])) {
+            $sourcePath = $uploadsDir . '/' . $filename;
+            $webpPath = $sourcePath . '.webp';
+            
+            if ($extension === 'jpg' || $extension === 'jpeg') {
+                $image = @imagecreatefromjpeg($sourcePath);
+            } elseif ($extension === 'png') {
+                $image = @imagecreatefrompng($sourcePath);
+                if ($image) {
+                    imagepalettetotruecolor($image);
+                    imagealphablending($image, true);
+                    imagesavealpha($image, true);
+                }
+            }
+
+            if (isset($image) && $image) {
+                imagewebp($image, $webpPath, 80); // 80% quality
+                imagedestroy($image);
+            }
+        }
 
         $url = url('uploads/' . $filename);
 
