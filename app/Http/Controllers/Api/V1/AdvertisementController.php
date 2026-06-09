@@ -30,6 +30,14 @@ class AdvertisementController extends Controller
         return ApiResponse::success($query->get());
     }
 
+    public function adminIndex(Request $request)
+    {
+        $tenant = $this->getTenant();
+        $ads    = DB::table('advertisements')->where('tenant_id', $tenant->id)->orderBy('id', 'desc')->get();
+
+        return ApiResponse::success($ads);
+    }
+
     public function store(Request $request)
     {
         $request->validate([
@@ -45,7 +53,7 @@ class AdvertisementController extends Controller
             'name'       => $request->name,
             'position'   => $request->position,
             'type'       => $request->type,
-            'content'    => $request->content,
+            'content'    => $request->input('content'),
             'url'        => $request->url,
             'start_date' => $request->start_date,
             'end_date'   => $request->end_date,
@@ -68,7 +76,7 @@ class AdvertisementController extends Controller
             'name'       => $request->name ?? $ad->name,
             'position'   => $request->position ?? $ad->position,
             'type'       => $request->type ?? $ad->type,
-            'content'    => $request->content ?? $ad->content,
+            'content'    => $request->input('content') ?? $ad->content,
             'url'        => $request->url ?? $ad->url,
             'start_date' => $request->start_date ?? $ad->start_date,
             'end_date'   => $request->end_date ?? $ad->end_date,

@@ -125,6 +125,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('media/{id}',[MediaController::class, 'destroy']);
 
             // Advertisements
+            Route::get('ads',         [AdvertisementController::class, 'adminIndex']);
             Route::post('ads',        [AdvertisementController::class, 'store']);
             Route::put('ads/{id}',    [AdvertisementController::class, 'update']);
             Route::delete('ads/{id}', [AdvertisementController::class, 'destroy']);
