@@ -15,6 +15,22 @@ class CategoryController extends Controller
         return DB::table('tenants')->where('slug', 'demo')->first();
     }
 
+    public function adminIndex(Request $request)
+    {
+        $tenant = $this->getTenant();
+        
+        $categories = DB::table('categories')
+            ->leftJoin('articles', 'categories.id', '=', 'articles.category_id')
+            ->where('categories.tenant_id', $tenant->id)
+            ->select('categories.*', DB::raw('count(articles.id) as articles_count'))
+            ->groupBy('categories.id', 'categories.tenant_id', 'categories.parent_id', 'categories.name', 'categories.slug', 'categories.description', 'categories.image', 'categories.meta_title', 'categories.meta_description', 'categories.order', 'categories.status', 'categories.created_at', 'categories.updated_at')
+            ->orderBy('categories.order')
+            ->orderBy('categories.name')
+            ->get();
+
+        return ApiResponse::success($categories);
+    }
+
     public function index(Request $request)
     {
         $tenant = $this->getTenant();

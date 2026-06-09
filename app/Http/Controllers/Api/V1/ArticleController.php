@@ -15,6 +15,74 @@ class ArticleController extends Controller
         return DB::table('tenants')->where('slug', 'demo')->first();
     }
 
+    public function adminIndex(Request $request)
+    {
+        $tenant = $this->getTenant();
+        $user   = $request->attributes->get('user');
+
+        $query = DB::table('articles')
+            ->join('users', 'articles.author_id', '=', 'users.id')
+            ->join('categories', 'articles.category_id', '=', 'categories.id')
+            ->where('articles.tenant_id', $tenant->id)
+            ->select(
+                'articles.id', 'articles.title', 'articles.slug', 'articles.excerpt',
+                'articles.featured_image', 'articles.is_featured', 'articles.is_breaking',
+                'articles.view_count', 'articles.read_time', 'articles.published_at',
+                'articles.category_id', 'articles.status',
+                'users.id as author_id', 'users.name as author_name', 'users.avatar as author_avatar',
+                'categories.name as category_name', 'categories.slug as category_slug'
+            );
+
+        if ($user->role === 'author') {
+            $query->where('articles.author_id', $user->id);
+        }
+
+        if ($request->filled('category')) {
+            $query->where('categories.slug', $request->category);
+        }
+        if ($request->filled('status')) {
+            $query->where('articles.status', $request->status);
+        }
+        if ($request->filled('search')) {
+            $q = $request->search;
+            $query->where(fn($q2) => $q2->where('articles.title', 'like', "%$q%")->orWhere('articles.excerpt', 'like', "%$q%"));
+        }
+
+        $perPage = min((int) $request->get('per_page', 10), 50);
+        $articles = $query->orderBy('articles.created_at', 'desc')->paginate($perPage);
+
+        return ApiResponse::success($articles->items(), 'Success', 200, [
+            'current_page' => $articles->currentPage(),
+            'last_page'    => $articles->lastPage(),
+            'per_page'     => $articles->perPage(),
+            'total'        => $articles->total(),
+        ]);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $tenant = $this->getTenant();
+        $user   = $request->attributes->get('user');
+        $ids = $request->input('ids', []);
+
+        if (empty($ids) || !is_array($ids)) {
+            return ApiResponse::error('No articles selected', 400);
+        }
+
+        $query = DB::table('articles')->whereIn('id', $ids)->where('tenant_id', $tenant->id);
+        if ($user->role === 'author') {
+            $query->where('author_id', $user->id);
+        }
+        
+        $validIds = $query->pluck('id')->toArray();
+        if (!empty($validIds)) {
+            DB::table('article_tags')->whereIn('article_id', $validIds)->delete();
+            DB::table('articles')->whereIn('id', $validIds)->delete();
+        }
+
+        return ApiResponse::success(null, 'Articles deleted');
+    }
+
     public function index(Request $request)
     {
         $tenant = $this->getTenant();

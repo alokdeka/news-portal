@@ -76,10 +76,18 @@ Route::prefix('v1')->group(function () {
 
         // Article write operations
         Route::middleware('role:superadmin,editor,author')->group(function () {
+            Route::get('admin/articles',   [ArticleController::class, 'adminIndex']);
+            Route::delete('admin/articles/bulk', [ArticleController::class, 'bulkDestroy']);
             Route::post('articles',        [ArticleController::class, 'store']);
             Route::get('articles/{id}/edit',[ArticleController::class, 'edit']);
             Route::put('articles/{id}',    [ArticleController::class, 'update']);
             Route::delete('articles/{id}', [ArticleController::class, 'destroy']);
+
+            // Media library (accessible by all authors)
+            Route::get('admin/media',        [MediaController::class, 'index']);
+            Route::post('admin/media',       [MediaController::class, 'store']);
+            Route::put('admin/media/{id}',   [MediaController::class, 'update']);
+            Route::delete('admin/media/{id}',[MediaController::class, 'destroy']);
         });
 
         // Admin-only routes
@@ -92,6 +100,7 @@ Route::prefix('v1')->group(function () {
             Route::get('menus',      [MenuController::class, 'index']);
 
             // Category management
+            Route::get('categories',         [CategoryController::class, 'adminIndex']);
             Route::post('categories',        [CategoryController::class, 'store']);
             Route::put('categories/{id}',    [CategoryController::class, 'update']);
             Route::delete('categories/{id}', [CategoryController::class, 'destroy']);
@@ -118,11 +127,7 @@ Route::prefix('v1')->group(function () {
             // Newsletter admin
             Route::get('newsletter', [NewsletterController::class, 'index']);
 
-            // Media library
-            Route::get('media',        [MediaController::class, 'index']);
-            Route::post('media',       [MediaController::class, 'store']);
-            Route::put('media/{id}',   [MediaController::class, 'update']);
-            Route::delete('media/{id}',[MediaController::class, 'destroy']);
+
 
             // Advertisements
             Route::get('ads',         [AdvertisementController::class, 'adminIndex']);
