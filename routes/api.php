@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\MediaController;
 use App\Http\Controllers\Api\V1\AdvertisementController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\VideoController;
 
 Route::prefix('v1')->group(function () {
 
@@ -59,6 +60,9 @@ Route::prefix('v1')->group(function () {
 
     // ── PUBLIC ADS ────────────────────────────────────────────────
     Route::get('ads', [AdvertisementController::class, 'index']);
+
+    // ── PUBLIC VIDEOS ───────────────────────────────────────────
+    Route::get('videos', [VideoController::class, 'index']);
 
     // ── PUBLIC COMMENTS ────────────────────────────────────────────
     Route::get('articles/{articleId}/comments', [CommentController::class, 'index']);
@@ -139,6 +143,12 @@ Route::prefix('v1')->group(function () {
             Route::post('ads',        [AdvertisementController::class, 'store']);
             Route::put('ads/{id}',    [AdvertisementController::class, 'update']);
             Route::delete('ads/{id}', [AdvertisementController::class, 'destroy']);
+
+            // Videos
+            Route::get('videos',              [VideoController::class, 'adminIndex']);
+            Route::post('videos',             [VideoController::class, 'store']);
+            Route::post('videos/{id}',        [VideoController::class, 'update']); // _method=PUT via FormData
+            Route::delete('videos/{id}',      [VideoController::class, 'destroy']);
 
             // Users
             Route::get('users',          [UserController::class, 'index']);
